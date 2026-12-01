@@ -1,7 +1,9 @@
 {
-  "name": "dblocker-ui-electronjs",
+  "name": "scm-drone-detector",
   "private": true,
   "version": "1.0.0",
+  "description": "SCM Drone Detector - Desktop UI",
+  "author": "aji-c <cahya.akk@gmail.com>",
   "type": "module",
   "main": "electron/main.js",
   "scripts": {
@@ -40,7 +42,9 @@
     "linux": {
       "target": ["AppImage", "deb"],
       "category": "Utility",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "desktopName": "Drone Detector.desktop",
+      "syncDesktopName": true
     },
     "mac": {
       "target": ["dmg"],
