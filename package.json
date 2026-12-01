@@ -1,5 +1,6 @@
 {
   "name": "scm-drone-detector",
+  "desktopName": "Drone Detector.desktop",
   "private": true,
   "version": "1.0.0",
   "description": "SCM Drone Detector - Desktop UI",
@@ -43,7 +44,6 @@
       "target": ["AppImage", "deb"],
       "category": "Utility",
       "icon": "build/icon.png",
-      "desktopName": "Drone Detector.desktop",
       "syncDesktopName": true
     },
     "mac": {

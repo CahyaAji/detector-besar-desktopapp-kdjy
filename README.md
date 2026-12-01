@@ -40,24 +40,30 @@ npm install
 npm run dist
 ```
 
-`npm run dist` runs `vite build` then calls `electron-builder`. You need a
-`"build"` section in `package.json` first:
+`npm run dist` runs `vite build` then calls `electron-builder`. The build
+configuration is already provided in `package.json`. The top-level
+`desktopName` and `linux.syncDesktopName` keep the Linux desktop entry aligned
+with Electron's application ID.
 
 ```json
-"build": {
-  "appId": "com.scm.dblocker",
-  "productName": "Drone Detector",
-  "directories": { "output": "release" },
-  "linux": {
-    "target": ["AppImage", "deb"],
-    "category": "Utility"
+{
+  "desktopName": "Drone Detector.desktop",
+  "build": {
+    "appId": "com.scm.dblocker",
+    "productName": "Drone Detector",
+    "directories": { "output": "release" },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Utility",
+      "syncDesktopName": true
+    }
   }
 }
 ```
 
 Output:
-- `release/Drone Detector-0.0.0.AppImage` — portable
-- `release/drone-detector_0.0.0_amd64.deb` — installable (`sudo dpkg -i`)
+- `release/Drone Detector-1.0.0.AppImage` — portable
+- `release/scm-drone-detector_1.0.0_amd64.deb` — installable (`sudo dpkg -i`)
 
 No native modules to rebuild — `maplibre-gl` is pure JS and SQLite
 (`node:sqlite`) is built into Node 24.
