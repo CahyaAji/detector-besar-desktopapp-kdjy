@@ -1,47 +1,146 @@
-# Svelte + TS + Vite
+# Drone Detector System — Electron UI
 
-This template should help get you started developing with Svelte and TypeScript in Vite.
+Desktop application for the SCM drone detection system. Connects to a detector
+over TCP, shows live targets on a MapLibre map, records filtered detections to
+SQLite, and provides an audible alarm.
 
-## Recommended IDE Setup
+## Prerequisites
 
-[VS Code](https://code.visualstudio.com/) + [Svelte](https://marketplace.visualstudio.com/items?itemName=svelte.svelte-vscode).
+- **Node.js 24+** (required by Electron 45)
+- **npm 10+**
 
-## Need an official Svelte framework?
+## Quick start (development)
 
-Check out [SvelteKit](https://github.com/sveltejs/kit#readme), which is also powered by Vite. Deploy anywhere with its serverless-first approach and adapt to various platforms, with out of the box support for TypeScript, SCSS, and Less, and easily-added support for mdsvex, GraphQL, PostCSS, Tailwind CSS, and more.
-
-## Technical considerations
-
-**Why use this over SvelteKit?**
-
-- It brings its own routing solution which might not be preferable for some users.
-- It is first and foremost a framework that just happens to use Vite under the hood, not a Vite app.
-
-This template contains as little as possible to get started with Vite + TypeScript + Svelte, while taking into account the developer experience with regards to HMR and intellisense. It demonstrates capabilities on par with the other `create-vite` templates and is a good starting point for beginners dipping their toes into a Vite + Svelte project.
-
-Should you later need the extended capabilities and extensibility provided by SvelteKit, the template has been structured similarly to SvelteKit so that it is easy to migrate.
-
-**Why `global.d.ts` instead of `compilerOptions.types` inside `jsconfig.json` or `tsconfig.json`?**
-
-Setting `compilerOptions.types` shuts out all other types not explicitly listed in the configuration. Using triple-slash references keeps the default TypeScript setting of accepting type information from the entire workspace, while also adding `svelte` and `vite/client` type information.
-
-**Why include `.vscode/extensions.json`?**
-
-Other templates indirectly recommend extensions via the README, but this file allows VS Code to prompt the user to install the recommended extension upon opening the project.
-
-**Why enable `allowJs` in the TS template?**
-
-While `allowJs: false` would indeed prevent the use of `.js` files in the project, it does not prevent the use of JavaScript syntax in `.svelte` files. In addition, it would force `checkJs: false`, bringing the worst of both worlds: not being able to guarantee the entire codebase is TypeScript, and also having worse typechecking for the existing JavaScript. In addition, there are valid use cases in which a mixed codebase may be relevant.
-
-**Why is HMR not preserving my local component state?**
-
-HMR state preservation comes with a number of gotchas! It has been disabled by default in both `svelte-hmr` and `@sveltejs/vite-plugin-svelte` due to its often surprising behavior. You can read the details [here](https://github.com/rixo/svelte-hmr#svelte-hmr).
-
-If you have state that's important to retain within a component, consider creating an external store which would not be replaced by HMR.
-
-```ts
-// store.ts
-// An extremely simple external store
-import { writable } from 'svelte/store'
-export default writable(0)
+```bash
+git clone <repo-url>
+cd dblocker-ui-electronjs
+npm install
+npm run dev
 ```
+
+Vite starts on [`http://localhost:5173`](http://localhost:5173), then Electron
+opens a window loading that URL.
+
+- Edit `.svelte` / `.ts` files → Vite hot-reloads the renderer.
+- Edit files in `electron/` (`.js`, `.cjs`) → restart the whole `npm run dev`.
+
+## Build for Ubuntu
+
+```bash
+# Prerequisites
+curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
+sudo apt-get install -y nodejs
+
+# Clone and install
+git clone <repo-url> dblocker-ui-electronjs
+cd dblocker-ui-electronjs
+npm install
+
+# Production build
+npm run dist
+```
+
+`npm run dist` runs `vite build` then calls `electron-builder`. You need a
+`"build"` section in `package.json` first:
+
+```json
+"build": {
+  "appId": "com.scm.dblocker",
+  "productName": "Drone Detector",
+  "directories": { "output": "release" },
+  "linux": {
+    "target": ["AppImage", "deb"],
+    "category": "Utility"
+  }
+}
+```
+
+Output:
+- `release/Drone Detector-0.0.0.AppImage` — portable
+- `release/drone-detector_0.0.0_amd64.deb` — installable (`sudo dpkg -i`)
+
+No native modules to rebuild — `maplibre-gl` is pure JS and SQLite
+(`node:sqlite`) is built into Node 24.
+
+## File locations (user data)
+
+| What | macOS | Ubuntu |
+|---|---|---|
+| App settings | `~/Library/Application Support/dblocker-ui-electronjs/config.json` | `~/.config/dblocker-ui-electronjs/config.json` |
+| Drone records | `~/Library/Application Support/dblocker-ui-electronjs/drones.db` | `~/.config/dblocker-ui-electronjs/drones.db` |
+| Map tile cache | `~/Library/Application Support/dblocker-ui-electronjs/IndexedDB/` | `~/.config/dblocker-ui-electronjs/IndexedDB/` |
+
+## Map modes
+
+| Mode | Description | Needs internet? |
+|---|---|---|
+| **Offline** | Local Go tile server (`http://localhost:3001`) | No |
+| **Satellite** | MapTiler hybrid (satellite + labels) | Yes + API key |
+| **Normal** | MapTiler OpenStreetMap-style | Yes + API key |
+
+The app defaults to Offline mode. The map-type switcher is on the Dashboard
+(top-right of the map). Set the offline style URL and MapTiler API key in
+Settings → Map (press `Ctrl+Shift+M` on the Settings page to reveal).
+
+## Settings pages (visible by default)
+
+- **Detector Connection** — host and port for the TCP detector
+- **Recording** — enable/disable, write interval, data retention
+- **My Location** — default coordinates or live detector position
+- **Detection Coverage** — transparent circle with range rings
+- **Alarm** — periodic beep when drones are detected
+
+## Hidden settings (Ctrl+Shift+M on the Settings page)
+
+- **Map** — MapTiler API key and offline style URL
+- **Detection Filters** — signal strength, confidence, stale timeout, persistence
+
+## Offline behavior
+
+| Feature | Works offline? |
+|---|---|
+| Map (Offline mode, Go server on localhost) | ✅ |
+| Map (Online Satellite / Normal) | ❌ Error overlay |
+| Detector connection (TCP to 127.0.0.1) | ✅ |
+| SQLite recording + Record page | ✅ |
+| All Settings pages | ✅ |
+| Alarm sound (Web Audio API) | ✅ |
+| My-location marker | ✅ (falls back to default) |
+
+## Scripts
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Vite + Electron in dev mode |
+| `npm run build` | Vite production build only |
+| `npm run dist` | Build + package with electron-builder |
+| `npm run check` | Type-check Svelte and TypeScript |
+
+## Clear caches
+
+```bash
+# Vite pre-bundle + TypeScript + dist
+rm -rf node_modules/.vite node_modules/.tmp dist
+
+# Electron cache (macOS / Ubuntu)
+rm -rf ~/Library/Caches/electron       # macOS
+rm -rf ~/.cache/electron               # Ubuntu
+
+# Map tile cache (inside userData)
+# macOS
+rm -rf ~/Library/Application\ Support/dblocker-ui-electronjs/IndexedDB/
+# Ubuntu
+rm -rf ~/.config/dblocker-ui-electronjs/IndexedDB/
+```
+
+Your `config.json` and `drones.db` are in the same userData folder — do **not**
+delete them unless you want to reset your settings or drone records.
+
+## Tech stack
+
+- **Svelte 5** (UI framework)
+- **MapLibre GL 6** (maps)
+- **Electron 45** (desktop shell)
+- **Vite 8** (bundler)
+- **node:sqlite / DatabaseSync** (built-in, no native rebuild)
+- **TypeScript 6**

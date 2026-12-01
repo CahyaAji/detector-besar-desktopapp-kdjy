@@ -1,7 +1,7 @@
 {
   "name": "dblocker-ui-electronjs",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "main": "electron/main.js",
   "scripts": {
@@ -30,5 +30,25 @@
   },
   "dependencies": {
     "maplibre-gl": "^6.20.0"
+  },
+  "build": {
+    "appId": "com.scm.dblocker",
+    "productName": "Drone Detector",
+    "directories": {
+      "output": "release"
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Utility",
+      "icon": "build/icon.png"
+    },
+    "mac": {
+      "target": ["dmg"],
+      "icon": "build/icon.png"
+    },
+    "win": {
+      "target": ["nsis"],
+      "icon": "build/icon.png"
+    }
   }
 }
