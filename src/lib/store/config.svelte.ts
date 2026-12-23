@@ -43,7 +43,9 @@ export const config = $state({
   /** Transparent detection-coverage circle drawn around "my location". */
   coverage: {
     enabled: true,
-    radiusMeters: 2000
+    radiusMeters: 2000,
+    /** Angular width (degrees) of each drone's bearing wedge, centered on its heading. */
+    bearingWedgeDeg: 30
   },
   alarm: {
     enabled: true,
@@ -109,6 +111,7 @@ export async function loadConfig() {
   if (data.coverage) {
     config.coverage.enabled = data.coverage.enabled ?? config.coverage.enabled;
     config.coverage.radiusMeters = data.coverage.radiusMeters ?? config.coverage.radiusMeters;
+    config.coverage.bearingWedgeDeg = data.coverage.bearingWedgeDeg ?? config.coverage.bearingWedgeDeg;
   }
 
   if (data.alarm) {
@@ -149,7 +152,8 @@ export async function saveConfig() {
     },
     coverage: {
       enabled: config.coverage.enabled,
-      radiusMeters: config.coverage.radiusMeters
+      radiusMeters: config.coverage.radiusMeters,
+      bearingWedgeDeg: config.coverage.bearingWedgeDeg
     },
     alarm: {
       enabled: config.alarm.enabled,

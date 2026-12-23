@@ -11,6 +11,7 @@
   import { resolveStyleUrl } from '../map/style';
   import { resolveMyLocation } from '../map/location';
   import { coverageGeoJSON } from '../map/circle';
+  import { droneBearingWedgeGeoJSON } from '../map/wedges';
   import { detector } from '../store/detector.svelte';
   import droneSvgUrl from '../../assets/drone-marker.svg';
 
@@ -74,6 +75,7 @@
   let myLng = $derived(currentMyLocation().lng);
 
   const COVERAGE_SOURCE = 'coverage';
+  const DRONE_WEDGE_SOURCE = 'drone-bearing-wedges';
 
   /**
    * Draw (or update) the detection-coverage circle around "my location".
@@ -169,7 +171,7 @@
         type: 'line',
         source: COVERAGE_SOURCE,
         filter: ['==', ['geometry-type'], 'Polygon'],
-        paint: { 'line-color': '#4285f4', 'line-width': 3.5, 'line-opacity': 0.95 }
+        paint: { 'line-color': '#4285f4', 'line-width': 1.5, 'line-opacity': 0.95 }
       });
     }
 
@@ -215,6 +217,65 @@
     }
   }
 
+  /** Add the drone bearing-wedge layers if missing (style switches wipe them). */
+  function ensureDroneWedgeLayer() {
+    if (!map) return;
+    if (!map.getLayer('drone-bearing-wedges')) {
+      map.addLayer({
+        id: 'drone-bearing-wedges',
+        type: 'fill',
+        source: DRONE_WEDGE_SOURCE,
+        paint: {
+          'fill-color': '#f87171',
+          'fill-opacity': 0.55
+        }
+      });
+    }
+    // A solid outline makes the wedge read as a bold, clearly-bounded shape
+    // rather than just a soft tint.
+    if (!map.getLayer('drone-bearing-wedges-outline')) {
+      map.addLayer({
+        id: 'drone-bearing-wedges-outline',
+        type: 'line',
+        source: DRONE_WEDGE_SOURCE,
+        paint: {
+          'line-color': '#f87171',
+          'line-width': 2.5,
+          'line-opacity': 1
+        }
+      });
+    }
+  }
+
+  /**
+   * Draw (or update) each currently-tracked drone's bearing wedge: a narrow
+   * pie slice around "my location", centered exactly on that drone's
+   * detector-reported `heading`. A wedge disappears the instant its drone
+   * leaves `detector.drones` — same lifecycle as the Targets list. Also
+   * re-added on every `style.load`, same as the coverage circle.
+   */
+  function syncDroneWedges() {
+    if (!map) return;
+    const data = droneBearingWedgeGeoJSON(
+      myLat,
+      myLng,
+      appConfig.coverage.radiusMeters,
+      appConfig.coverage.bearingWedgeDeg,
+      detector.drones
+    );
+    try {
+      const source = map.getSource(DRONE_WEDGE_SOURCE) as GeoJSONSource | undefined;
+      if (source) {
+        source.setData(data);
+      } else {
+        map.addSource(DRONE_WEDGE_SOURCE, { type: 'geojson', data });
+      }
+      ensureDroneWedgeLayer();
+    } catch {
+      // The style is still loading; the `style.load` handler tries again.
+    }
+  }
+
   // Persist view state across component re-mounts (e.g. page switches).
   // Seeded from the configured "my location" so the very first render centers
   // on the user's default point rather than a hardcoded fallback.
@@ -243,8 +304,12 @@
     map.addControl(new NavigationControl(), 'top-left');
     map.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-right');
 
-    // A new style (map-type switch) wipes custom layers: put the coverage back.
-    map.on('style.load', syncCoverage);
+    // A new style (map-type switch) wipes custom layers: put the coverage
+    // circle and drone bearing wedges back.
+    map.on('style.load', () => {
+      syncCoverage();
+      syncDroneWedges();
+    });
 
     // These only fire from real pointer/wheel/keyboard input, never from
     // `jumpTo`/`flyTo`/`setCenter`, so they reliably mark "the user has taken
@@ -376,10 +441,9 @@
       const labelEl = marker.getElement().querySelector('.drone-marker-label') as HTMLElement | null;
       if (labelEl) {
         const dist = drone.distance != null ? `${drone.distance} m` : '';
-        const sig = drone.signalStrength != null ? `${drone.signalStrength} dBm` : '';
         // `drone.uid` (the raw device field) can be blank; `drone.key` is
         // always set, so it's the reliable fallback when there's no name.
-        labelEl.textContent = [drone.name || drone.key, dist, sig].filter(Boolean).join(' · ');
+        labelEl.textContent = [drone.name || drone.key, dist].filter(Boolean).join(' · ');
       }
     }
 
@@ -395,6 +459,18 @@
   $effect(() => {
     void detector.drones;
     syncDroneMarkers();
+  });
+
+  // Keep each drone's bearing wedge in sync: which drones have one (and at
+  // what exact heading) depends on `detector.drones`; the wedge itself
+  // follows "my location", the coverage radius, and the configured width.
+  $effect(() => {
+    void detector.drones;
+    void myLat;
+    void myLng;
+    void appConfig.coverage.radiusMeters;
+    void appConfig.coverage.bearingWedgeDeg;
+    syncDroneWedges();
   });
 
   // Redraw the coverage circle when its position, radius or visibility changes.

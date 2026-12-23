@@ -122,12 +122,15 @@
               <span class="tag">{drone.distance} m</span>
             </div>
             <div class="target-meta mono">
-              <span>{drone.lat}, {drone.lng}</span>
+              <span>id: {drone.key}</span>
+              <span>{drone.signalStrength ?? '–'} dBm</span>
+            </div>
+            <div class="target-meta mono">
+              <span>Alt(MSL): {drone.alt ?? '–'}m</span>
               <span>{drone.heading}°</span>
             </div>
             <div class="target-stats mono">
-              <span>Sig {drone.signalStrength ?? '–'} dBm</span>
-              <span>Conf {drone.confidence ?? '–'}</span>
+              <span>{drone.lat}, {drone.lng}</span>
             </div>
           </li>
         {/each}

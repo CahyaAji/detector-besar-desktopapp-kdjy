@@ -18,6 +18,37 @@ const MAX_RINGS = 20;
 const WIDER_STEPS_M = [2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000];
 
 /**
+ * Point `distanceMeters` from (lat, lng) along bearing `bearingDeg` (0 =
+ * north, clockwise), via the spherical destination-point formula.
+ * Returns [lng, lat] (GeoJSON coordinate order).
+ */
+export function destinationPoint(
+  lat: number,
+  lng: number,
+  bearingDeg: number,
+  distanceMeters: number
+): [number, number] {
+  const lat1 = toRad(lat);
+  const lng1 = toRad(lng);
+  const bearing = toRad(bearingDeg);
+  const angular = distanceMeters / EARTH_RADIUS_M;
+
+  const lat2 = Math.asin(
+    Math.sin(lat1) * Math.cos(angular) +
+      Math.cos(lat1) * Math.sin(angular) * Math.cos(bearing)
+  );
+  const lng2 =
+    lng1 +
+    Math.atan2(
+      Math.sin(bearing) * Math.sin(angular) * Math.cos(lat1),
+      Math.cos(angular) - Math.sin(lat1) * Math.sin(lat2)
+    );
+  // Normalise longitude to [-180, 180].
+  const lngDeg = ((toDeg(lng2) + 540) % 360) - 180;
+  return [lngDeg, toDeg(lat2)];
+}
+
+/**
  * Ring of [lng, lat] points, each `radiusMeters` from the center along a
  * great circle (spherical destination-point formula). The ring is closed:
  * the last point equals the first, as GeoJSON requires. The first point is
@@ -29,26 +60,10 @@ export function circleRing(
   radiusMeters: number,
   steps = 96
 ): [number, number][] {
-  const lat1 = toRad(lat);
-  const lng1 = toRad(lng);
-  const angular = radiusMeters / EARTH_RADIUS_M;
-
   const ring: [number, number][] = [];
   for (let i = 0; i < steps; i++) {
-    const bearing = (2 * Math.PI * i) / steps;
-    const lat2 = Math.asin(
-      Math.sin(lat1) * Math.cos(angular) +
-        Math.cos(lat1) * Math.sin(angular) * Math.cos(bearing)
-    );
-    const lng2 =
-      lng1 +
-      Math.atan2(
-        Math.sin(bearing) * Math.sin(angular) * Math.cos(lat1),
-        Math.cos(angular) - Math.sin(lat1) * Math.sin(lat2)
-      );
-    // Normalise longitude to [-180, 180].
-    const lngDeg = ((toDeg(lng2) + 540) % 360) - 180;
-    ring.push([lngDeg, toDeg(lat2)]);
+    const bearingDeg = (360 * i) / steps;
+    ring.push(destinationPoint(lat, lng, bearingDeg, radiusMeters));
   }
   ring.push(ring[0]);
   return ring;

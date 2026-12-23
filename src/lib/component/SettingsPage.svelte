@@ -32,6 +32,7 @@
   /* --- detection coverage (radius kept as text so an empty box is not read as 0) --- */
   let coverageEnabled = $state(config.coverage.enabled);
   let coverageRadius = $state(String(config.coverage.radiusMeters));
+  let bearingWedgeDeg = $state(String(config.coverage.bearingWedgeDeg));
 
   /** What the map marker is using right now (saved settings + live detector position). */
   let activeLocation = $derived(resolveMyLocation(config.location, detector.heartbeat));
@@ -77,6 +78,7 @@
         locLng = String(config.location.default.lng);
         coverageEnabled = config.coverage.enabled;
         coverageRadius = String(config.coverage.radiusMeters);
+        bearingWedgeDeg = String(config.coverage.bearingWedgeDeg);
         alarmEnabled = config.alarm.enabled;
         alarmIntervalSec = String(config.alarm.intervalSec);
       } catch (err: any) {
@@ -109,6 +111,12 @@
       const radius = radiusText === '' ? NaN : Number(radiusText);
       if (!Number.isFinite(radius) || radius <= 0 || radius > 500000) {
         throw new Error('Detection coverage: radius must be a number above 0 and at most 500000 meters.');
+      }
+
+      const wedgeText = bearingWedgeDeg.trim();
+      const wedgeDeg = wedgeText === '' ? NaN : Number(wedgeText);
+      if (!Number.isFinite(wedgeDeg) || wedgeDeg < 5 || wedgeDeg > 180) {
+        throw new Error('Detection coverage: bearing wedge width must be a number between 5 and 180 degrees.');
       }
 
       // Clamp & validate filters
@@ -146,6 +154,7 @@
       // Detection coverage
       config.coverage.enabled = !!coverageEnabled;
       config.coverage.radiusMeters = radius;
+      config.coverage.bearingWedgeDeg = wedgeDeg;
 
       // Alarm
       const alarmInterval = Math.max(1, Number(alarmIntervalSec));
@@ -308,9 +317,16 @@
         <input type="text" inputmode="decimal" bind:value={coverageRadius} placeholder="2000" spellcheck="false" />
       </label>
 
+      <label class="field">
+        <span>Drone Bearing Wedge Width (degrees, 5-180)</span>
+        <input type="text" inputmode="decimal" bind:value={bearingWedgeDeg} placeholder="30" spellcheck="false" />
+      </label>
+
       <p class="help">
         The circle is drawn around the blue "my location" marker, so it follows
-        the detector position when that is the location source.
+        the detector position when that is the location source. Each detected
+        drone also draws a red wedge centered on its reported bearing; the
+        wedge width controls how wide that indicator is.
       </p>
     </div>
 
