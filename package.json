@@ -2,7 +2,7 @@
   "name": "scm-drone-detector",
   "desktopName": "Drone Detector.desktop",
   "private": true,
-  "version": "1.1.2",
+  "version": "1.1.3",
   "description": "SCM Drone Detector - Desktop UI",
   "author": "aji-c <cahya.akk@gmail.com>",
   "type": "module",

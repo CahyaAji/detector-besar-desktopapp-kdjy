@@ -1,5 +1,5 @@
 // electron/main.js
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu } from 'electron';
 import path from 'path';
 import fs from 'node:fs/promises';
 import { fileURLToPath } from 'url';
@@ -136,6 +136,13 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+    // Hide the File/Edit/View/Window/Help menu bar on Linux and Windows.
+    // Kept in --dev (DevTools shortcuts) and on macOS (the system menu bar is
+    // needed there for Cmd+Q, copy/paste, etc.).
+    if (!isDev && process.platform !== 'darwin') {
+        Menu.setApplicationMenu(null);
+    }
+
     // ── Database ──
     const dbOk = initDb(dbPath());
     if (dbOk) {
