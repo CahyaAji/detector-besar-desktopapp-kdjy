@@ -48,7 +48,7 @@ contextBridge.exposeInMainWorld('hardwareAPI', {
     /**
      * Record a filtered drone sighting into the SQLite database.
      * Fire‑and‑forget — the renderer does not wait for a result.
-     * @param {{ uid: string; targetId?: number; name?: string; latitude?: number; longitude?: number; altitude?: number; heading?: number; distance?: number; signalStrength?: number; frequency?: number }} record
+     * @param {{ uid?: string | null; key: string; targetId?: number; name?: string; latitude?: number; longitude?: number; altitude?: number; heading?: number; distance?: number; signalStrength?: number; frequency?: number }} record
      */
     recordDrone: (record) => ipcRenderer.send('drone-record', record),
 

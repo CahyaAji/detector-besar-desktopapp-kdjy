@@ -198,14 +198,20 @@ app.whenReady().then(() => {
 
     // Fire‑and‑forget drone recording (non‑blocking, no return value).
     ipcMain.on('drone-record', (_event, record) => {
-        // UID can be null or empty — record whatever the detector sends.
+        // `uid` is the raw device field — can be genuinely null/blank.
         const uid = (typeof record?.uid === 'string' && record.uid.trim())
             ? record.uid.trim()
-            : record?.uid ?? null;
+            : null;
+        // `key` is the renderer's resolved tracking identifier (uid, else
+        // targetId, else a sentinel); re-derive defensively if missing.
+        const key = (typeof record?.key === 'string' && record.key.trim())
+            ? record.key.trim()
+            : (uid ?? (Number.isFinite(record?.targetId) ? String(Math.round(record.targetId)) : '__no_uid__'));
 
         const detected_at = new Date().toISOString();
         const id = insertDroneRecord({
             uid,
+            key,
             targetId: Number.isFinite(record?.targetId) ? Math.round(record.targetId) : undefined,
             name: typeof record?.name === 'string' ? record.name : undefined,
             latitude: Number.isFinite(record?.latitude) ? record.latitude : undefined,
@@ -217,7 +223,7 @@ app.whenReady().then(() => {
             frequency: Number.isFinite(record?.frequency) ? record.frequency : undefined,
             detected_at
         });
-        if (id === -1) console.warn('[db] failed to record drone', record?.uid);
+        if (id === -1) console.warn('[db] failed to record drone', key);
     });
 
     // ── Record page queries (paginated) ──

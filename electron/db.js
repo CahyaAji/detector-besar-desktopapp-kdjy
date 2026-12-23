@@ -18,7 +18,8 @@ let stmtInsert = /** @type {import('node:sqlite').StatementSync|null} */ (null);
 
 /**
  * @typedef {object} DroneRecord
- * @property {string} uid
+ * @property {string|null} [uid]
+ * @property {string} key
  * @property {string} [name]
  * @property {number} [latitude]
  * @property {number} [longitude]
@@ -57,6 +58,7 @@ export function initDb(dbPath) {
       CREATE TABLE IF NOT EXISTS drone_detections (
         id              INTEGER PRIMARY KEY AUTOINCREMENT,
         uid             TEXT,
+        key             TEXT,
         target_id       INTEGER,
         name            TEXT,
         latitude        REAL,
@@ -70,17 +72,24 @@ export function initDb(dbPath) {
       )
     `);
 
+    // Migrate databases created before the `key` column existed.
+    const existingColumns = db.prepare('PRAGMA table_info(drone_detections)').all().map((c) => c.name);
+    if (!existingColumns.includes('key')) {
+      db.exec('ALTER TABLE drone_detections ADD COLUMN key TEXT');
+    }
+
     // Helpful indexes
     db.exec('CREATE INDEX IF NOT EXISTS idx_detections_uid_time ON drone_detections (uid, detected_at)');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_detections_key_time ON drone_detections (key, detected_at)');
     db.exec('CREATE INDEX IF NOT EXISTS idx_detections_time     ON drone_detections (detected_at)');
 
     // Prepared statement for fast inserts
     stmtInsert = db.prepare(`
       INSERT INTO drone_detections
-        (uid, target_id, name, latitude, longitude, altitude, heading, distance,
+        (uid, key, target_id, name, latitude, longitude, altitude, heading, distance,
          signal_strength, frequency, detected_at)
       VALUES
-        (:uid, :targetId, :name, :latitude, :longitude, :altitude, :heading, :distance,
+        (:uid, :key, :targetId, :name, :latitude, :longitude, :altitude, :heading, :distance,
          :signalStrength, :frequency, :detected_at)
     `);
 
@@ -100,7 +109,8 @@ export function insertDroneRecord(rec) {
   if (!db || !stmtInsert) return -1;
   try {
     const info = stmtInsert.run({
-      uid: rec.uid,
+      uid: rec.uid ?? null,
+      key: rec.key ?? null,
       targetId: rec.targetId ?? null,
       name: rec.name ?? null,
       latitude: rec.latitude ?? null,
@@ -143,7 +153,7 @@ export function purgeOlderThan(cutoff) {
   }
 }
 
-const COLUMNS = `id, uid, target_id, name, latitude, longitude, altitude,
+const COLUMNS = `id, uid, key, target_id, name, latitude, longitude, altitude,
                  heading, distance, signal_strength, frequency, detected_at`;
 
 /**

@@ -8,7 +8,7 @@
  *    `persistenceHits` sightings within `persistenceWindowSec` seconds.
  * 3. Recording — when recording is enabled, every promoted drone sighting
  *    is forwarded to SQLite (via `window.hardwareAPI.recordDrone`), throttled
- *    to at most one write per uid every `recording.intervalSec` seconds.
+ *    to at most one write per `key` every `recording.intervalSec` seconds.
  * 4. Stale sweep — a 1 s timer removes drones unseen for `staleTimeoutSec`
  *    and prunes expired candidate entries.
  */
@@ -87,8 +87,10 @@ function clearTracking() {
 
 /** Called for every drone frame. */
 function ingestDrone(data: any) {
-  // Some frames have an empty or missing uid but usually have targetId.
-  const uid: string = (data.uid && typeof data.uid === 'string' && data.uid.trim())
+  // Some frames have an empty or missing uid but usually have targetId. `key`
+  // is the resolved identifier used for tracking/dedup everywhere below; the
+  // raw `data.uid` field (which may be blank) is kept as-is on the drone.
+  const key: string = (data.uid && typeof data.uid === 'string' && data.uid.trim())
     ? data.uid.trim()
     : (data.targetId != null ? String(data.targetId) : '__no_uid__');
 
@@ -106,37 +108,42 @@ function ingestDrone(data: any) {
 
   // 2. Persistence check
   if (f.persistenceHits > 1) {
-    if (!candidates[uid]) candidates[uid] = [];
-    const times = candidates[uid];
+    if (!candidates[key]) candidates[key] = [];
+    const times = candidates[key];
     while (times.length && times[0] < now - f.persistenceWindowSec * 1000) {
       times.shift();
     }
     times.push(now);
     if (times.length < f.persistenceHits) return;
-    delete candidates[uid];
+    delete candidates[key];
   }
 
   // 3. Store / refresh in the drone list
-  const enriched = { ...data, _lastSeen: now };
-  detector.drones = { ...detector.drones, [uid]: enriched };
-  droneLastSeen[uid] = now;
+  const enriched = { ...data, key, _lastSeen: now };
+  detector.drones = { ...detector.drones, [key]: enriched };
+  droneLastSeen[key] = now;
 
   // 4. Recording
-  tryRecord(uid, data, now);
+  tryRecord(key, data, now);
 }
 
 /** Throttled SQLite recording. */
-function tryRecord(uid: string, drone: any, now: number) {
+function tryRecord(key: string, drone: any, now: number) {
   const r = config.recording;
   if (!r.enabled) return;
 
-  const last = lastRecorded[uid];
+  const last = lastRecorded[key];
   if (last != null && now - last < r.intervalSec * 1000) return;
 
-  lastRecorded[uid] = now;
+  lastRecorded[key] = now;
 
   window.hardwareAPI.recordDrone({
-    uid,
+    // Raw device field — may be blank/undefined; kept as-is so the DB (and
+    // the Records table) can show a genuine blank instead of a fallback.
+    uid: drone.uid,
+    // Resolved tracking identifier (uid, else targetId, else a sentinel) —
+    // always set, used for grouping/lookups.
+    key,
     name: drone.name,
     latitude: drone.lat,
     longitude: drone.lng,
@@ -158,25 +165,25 @@ function sweep() {
   // Stale drones
   let dirty = false;
   const nextDrones: Record<string, any> = {};
-  for (const [uid, d] of Object.entries(detector.drones)) {
-    const last = droneLastSeen[uid] ?? (d._lastSeen as number) ?? 0;
+  for (const [key, d] of Object.entries(detector.drones)) {
+    const last = droneLastSeen[key] ?? (d._lastSeen as number) ?? 0;
     if (now - last >= staleMs) {
       dirty = true;
-      delete droneLastSeen[uid];
-      delete lastRecorded[uid]; // clean up throttle entry
+      delete droneLastSeen[key];
+      delete lastRecorded[key]; // clean up throttle entry
     } else {
-      nextDrones[uid] = d;
+      nextDrones[key] = d;
     }
   }
   if (dirty) detector.drones = nextDrones;
 
   // Expired candidates
-  for (const uid of Object.keys(candidates)) {
-    const times = candidates[uid];
+  for (const key of Object.keys(candidates)) {
+    const times = candidates[key];
     while (times.length && times[0] < now - persistMs) {
       times.shift();
     }
-    if (times.length === 0) delete candidates[uid];
+    if (times.length === 0) delete candidates[key];
   }
 }
 

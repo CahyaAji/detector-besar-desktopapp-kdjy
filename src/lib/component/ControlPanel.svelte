@@ -115,10 +115,10 @@
       <p class="empty">No targets detected</p>
     {:else}
       <ul class="targets">
-        {#each Object.values(detector.drones) as drone (drone.uid || drone.targetId)}
+        {#each Object.values(detector.drones) as drone (drone.key)}
           <li>
             <div class="target-top">
-              <strong>{drone.name || drone.uid}</strong>
+              <strong>{drone.name || drone.key}</strong>
               <span class="tag">{drone.distance} m</span>
             </div>
             <div class="target-meta mono">

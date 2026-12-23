@@ -355,20 +355,20 @@
     const drones = detector.drones;
     const seen = new Set<string>();
 
-    for (const [uid, drone] of Object.entries(drones)) {
-      seen.add(uid);
+    for (const [key, drone] of Object.entries(drones)) {
+      seen.add(key);
       if (!hasValidPosition(drone)) continue;
 
       const lat = parseFloat(drone.lat);
       const lng = parseFloat(drone.lng);
 
-      let marker = droneMarkers[uid];
+      let marker = droneMarkers[key];
       if (!marker) {
         const el = buildDroneMarkerEl();
         marker = new Marker({ element: el, anchor: 'bottom' })
           .setLngLat([lng, lat])
           .addTo(map);
-        droneMarkers[uid] = marker;
+        droneMarkers[key] = marker;
       } else {
         marker.setLngLat([lng, lat]);
       }
@@ -377,14 +377,16 @@
       if (labelEl) {
         const dist = drone.distance != null ? `${drone.distance} m` : '';
         const sig = drone.signalStrength != null ? `${drone.signalStrength} dBm` : '';
-        labelEl.textContent = [drone.name || drone.uid, dist, sig].filter(Boolean).join(' · ');
+        // `drone.uid` (the raw device field) can be blank; `drone.key` is
+        // always set, so it's the reliable fallback when there's no name.
+        labelEl.textContent = [drone.name || drone.key, dist, sig].filter(Boolean).join(' · ');
       }
     }
 
-    for (const [uid, marker] of Object.entries(droneMarkers)) {
-      if (!seen.has(uid)) {
+    for (const [key, marker] of Object.entries(droneMarkers)) {
+      if (!seen.has(key)) {
         marker.remove();
-        delete droneMarkers[uid];
+        delete droneMarkers[key];
       }
     }
   }

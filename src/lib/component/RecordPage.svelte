@@ -102,6 +102,7 @@
           <tr>
             <th>Time</th>
             <th>UID</th>
+            <th>Key</th>
             <th>Target ID</th>
             <th>Name</th>
             <th>Lat</th>
@@ -118,6 +119,7 @@
             <tr>
               <td class="time">{formatTime(row.detected_at)}</td>
               <td class="mono" title={row.uid}>{row.uid ?? '–'}</td>
+              <td class="mono" title={row.key}>{row.key ?? '–'}</td>
               <td class="num">{formatCell(row.target_id)}</td>
               <td>{row.name ?? '–'}</td>
               <td class="num">{formatCell(row.latitude)}</td>
