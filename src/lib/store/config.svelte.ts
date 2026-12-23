@@ -51,10 +51,20 @@ export const config = $state({
   }
 });
 
+/**
+ * Whether `loadConfig()` has finished at least once. Reading `config.*`
+ * before this is true may still return built-in placeholders (e.g. the
+ * default "my location" point) rather than the persisted values.
+ */
+export const configStatus = $state({ loaded: false });
+
 /** Load the persisted config and merge it into the reactive store. */
 export async function loadConfig() {
   const data = await window.hardwareAPI.loadConfig();
-  if (!data) return;
+  if (!data) {
+    configStatus.loaded = true;
+    return;
+  }
 
   if (data.detector) {
     config.detector.host = data.detector.host ?? config.detector.host;
@@ -105,6 +115,8 @@ export async function loadConfig() {
     config.alarm.enabled = data.alarm.enabled ?? config.alarm.enabled;
     config.alarm.intervalSec = data.alarm.intervalSec ?? config.alarm.intervalSec;
   }
+
+  configStatus.loaded = true;
 }
 
 /** Persist the current reactive config to `config.json`. */

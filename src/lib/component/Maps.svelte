@@ -7,7 +7,7 @@
   // a hashed asset in the build. MapLibre's default lookup (a sibling of its
   // own bundle) does not exist in either case, so the URL must be given.
   import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-  import { config as appConfig, saveConfig } from '../store/config.svelte';
+  import { config as appConfig, configStatus, saveConfig } from '../store/config.svelte';
   import { resolveStyleUrl } from '../map/style';
   import { resolveMyLocation } from '../map/location';
   import { coverageGeoJSON } from '../map/circle';
@@ -216,8 +216,21 @@
   }
 
   // Persist view state across component re-mounts (e.g. page switches).
-  let lastCenter: { lng: number; lat: number } = { lng: 106.8, lat: -6.2 };
+  // Seeded from the configured "my location" so the very first render centers
+  // on the user's default point rather than a hardcoded fallback.
+  let lastCenter: { lng: number; lat: number } = (() => {
+    const loc = currentMyLocation();
+    return { lng: loc.lng, lat: loc.lat };
+  })();
   let lastZoom = 12;
+
+  // The persisted config loads asynchronously (an IPC round-trip), and this
+  // component's `onMount` can run before that finishes, so `lastCenter` above
+  // may have been seeded from the built-in placeholder rather than the real
+  // saved default. If so, snap to the real point once config loads (handled
+  // by the $effect below), unless the user has already moved the view.
+  let needsCenterCorrection = !configStatus.loaded;
+  let userMoved = false;
 
   onMount(() => {
     map = new Map({
@@ -232,6 +245,14 @@
 
     // A new style (map-type switch) wipes custom layers: put the coverage back.
     map.on('style.load', syncCoverage);
+
+    // These only fire from real pointer/wheel/keyboard input, never from
+    // `jumpTo`/`flyTo`/`setCenter`, so they reliably mark "the user has taken
+    // over the view" and stop the one-time config-load correction below.
+    map.on('dragstart', () => { userMoved = true; });
+    map.on('zoomstart', () => { userMoved = true; });
+    map.on('rotatestart', () => { userMoved = true; });
+    map.on('pitchstart', () => { userMoved = true; });
 
     // Track view changes for persistence across page switches
     map.on('moveend', () => {
@@ -281,6 +302,19 @@
     } else {
       myMarker.setLngLat([loc.lng, loc.lat]);
     }
+  });
+
+  // One-time correction: if the map was created before `loadConfig()`
+  // finished, re-center on the real configured location as soon as it's
+  // available, as long as the user hasn't already taken over the view.
+  $effect(() => {
+    const loaded = configStatus.loaded;
+    if (!map || !needsCenterCorrection || !loaded) return;
+    needsCenterCorrection = false;
+    if (userMoved) return;
+    const loc = currentMyLocation();
+    map.jumpTo({ center: [loc.lng, loc.lat] });
+    lastCenter = { lng: loc.lng, lat: loc.lat };
   });
 
   /** Only show drone markers at non‑zero coordinates. */
